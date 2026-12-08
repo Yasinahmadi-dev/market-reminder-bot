@@ -1,0 +1,20 @@
+[project]
+name = "market-reminder"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Yasinahmadi-dev", email = "abidingcitizen07@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "python-dotenv>=1.2.4",
+    "python-telegram-bot[job-queue]>=22.8",
+]
+
+[project.scripts]
+market-reminder = "market_reminder:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
