@@ -22,15 +22,15 @@ load_dotenv()
 TYPING_PRICE = 0
 
 COINS = {
-    "BTC": "bitcoin",
-    "ETH": "ethereum",
-    "SOL": "solana",
-    "LINK": "chainlink",
-    "ZEC": "zcash",
-    "GRT": "the-graph",
-    "XRP": "ripple",
-    "TON": "the-open-network",
-    "SUI": "sui",
+    "BTC": "BTCUSDT",
+    "ETH": "ETHUSDT",
+    "SOL": "SOLUSDT",
+    "LINK": "LINKUSDT",
+    "ZEC": "ZECUSDT",
+    "GRT": "GRTUSDT",
+    "XRP": "XRPUSDT",
+    "TON": "TONUSDT",
+    "SUI": "SUIUSDT",
 }
 
 
@@ -47,15 +47,17 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(keyboard)
 
 
-async def get_prices(coin_ids: list[str]) -> dict:
-    url = "https://api.coingecko.com/api/v3/simple/price"
-    params = {
-        "ids": ",".join(coin_ids),
-        "vs_currencies": "usd",
-    }
-    async with httpx.AsyncClient() as client:
-        response = await client.get(url, params=params)
-        return response.json()
+async def get_prices(symbols: list[str]) -> dict:
+    url = "https://api.binance.com/api/v3/ticker/price"
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        response = await client.get(url)
+        response.raise_for_status()
+        wanted = set(symbols)
+        return {
+            item["symbol"]: float(item["price"])
+            for item in response.json()
+            if item["symbol"] in wanted
+        }
 
 
 async def get_cached_prices(context: ContextTypes.DEFAULT_TYPE) -> dict:
@@ -79,8 +81,8 @@ async def button_click(update: Update, context: ContextTypes.DEFAULT_TYPE):
         data = await get_cached_prices(context)
 
         lines = ["📊 Live Prices:\n"]
-        for symbol, coin_id in COINS.items():
-            price = data[coin_id]["usd"]
+        for symbol, pair in COINS.items():
+            price = data[pair]
             lines.append(f"• {symbol}: ${price:,}")
 
         back_btn = [[InlineKeyboardButton("« Back", callback_data="menu_main")]]
@@ -102,9 +104,9 @@ async def button_click(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     elif query.data.startswith("coin_"):
         coin = query.data.replace("coin_", "")
-        coin_id = COINS[coin]
+        pair = COINS[coin]
         data = await get_cached_prices(context)
-        price = data[coin_id]["usd"]
+        price = data[pair]
 
         keyboard = [
             [InlineKeyboardButton("🔔 Set Price Reminder", callback_data=f"remind_{coin}")],
@@ -187,9 +189,9 @@ async def save_price(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return TYPING_PRICE
 
     coin = context.user_data["remind_coin"]
-    coin_id = COINS[coin]
+    pair = COINS[coin]
     data = await get_cached_prices(context)
-    current_price = data[coin_id]["usd"]
+    current_price = data[pair]
 
     if target_price == current_price:
         await update.message.reply_text(
@@ -223,8 +225,8 @@ async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def update_prices_and_check_alerts(context: ContextTypes.DEFAULT_TYPE):
-    all_ids = list(COINS.values())
-    prices = await get_prices(all_ids)
+    all_pairs = list(COINS.values())
+    prices = await get_prices(all_pairs)
     context.bot_data["prices"] = prices
 
     alerts = context.bot_data.get("alerts", [])
@@ -234,8 +236,8 @@ async def update_prices_and_check_alerts(context: ContextTypes.DEFAULT_TYPE):
     remaining_alerts = []
     for alert in alerts:
         coin = alert["coin"]
-        coin_id = COINS[coin]
-        current_price = prices[coin_id]["usd"]
+        pair = COINS[coin]
+        current_price = prices[pair]
         target = alert["target_price"]
         direction = alert["direction"]
 
