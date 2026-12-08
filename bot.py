@@ -2,6 +2,8 @@
 #I also understood APIs and how the engineering of a production level code works,how to think like a engineer and choose the optimized solution for problems and learn to actually "learn"
 #At the end of this project, I am happy to say i can explain each line,how the logic works, and how the code is structured
 import os
+import threading
+from http.server import HTTPServer, BaseHTTPRequestHandler
 from dotenv import load_dotenv
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
@@ -17,7 +19,6 @@ import httpx
 
 load_dotenv()
 
-# CONVERSATION STATES
 TYPING_PRICE = 0
 
 COINS = {
@@ -257,6 +258,20 @@ async def update_prices_and_check_alerts(context: ContextTypes.DEFAULT_TYPE):
 
     context.bot_data["alerts"] = remaining_alerts
 
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"OK")
+
+
+def run_health_server():
+    server = HTTPServer(("0.0.0.0", 7860), HealthHandler)
+    server.serve_forever()
+
+
+threading.Thread(target=run_health_server, daemon=True).start()
 
 conv_handler = ConversationHandler(
     entry_points=[CallbackQueryHandler(start_reminder, pattern="^remind_")],
