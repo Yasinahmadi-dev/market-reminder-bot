@@ -22,15 +22,15 @@ load_dotenv()
 TYPING_PRICE = 0
 
 COINS = {
-    "BTC": "BTCUSDT",
-    "ETH": "ETHUSDT",
-    "SOL": "SOLUSDT",
-    "LINK": "LINKUSDT",
-    "ZEC": "ZECUSDT",
-    "GRT": "GRTUSDT",
-    "XRP": "XRPUSDT",
-    "TON": "TONUSDT",
-    "SUI": "SUIUSDT",
+    "BTC": "XBTUSD",
+    "ETH": "ETHUSD",
+    "SOL": "SOLUSD",
+    "LINK": "LINKUSD",
+    "ZEC": "ZECUSD",
+    "GRT": "GRTUSD",
+    "XRP": "XRPUSD",
+    "TON": "TONUSD",
+    "SUI": "SUIUSD",
 }
 
 
@@ -47,17 +47,23 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(keyboard)
 
 
-async def get_prices(symbols: list[str]) -> dict:
-    url = "https://api.binance.com/api/v3/ticker/price"
+async def get_prices(pairs: list[str]) -> dict:
+    url = "https://api.kraken.com/0/public/Ticker"
+    params = {"pair": ",".join(pairs)}
     async with httpx.AsyncClient(timeout=10.0) as client:
-        response = await client.get(url)
+        response = await client.get(url, params=params)
         response.raise_for_status()
-        wanted = set(symbols)
-        return {
-            item["symbol"]: float(item["price"])
-            for item in response.json()
-            if item["symbol"] in wanted
-        }
+        result = response.json()["result"]
+
+        prices = {}
+        for pair in pairs:
+            matched_key = next(
+                (k for k in result if k == pair or k.endswith(pair.replace("USD", "ZUSD"))),
+                None,
+            )
+            if matched_key:
+                prices[pair] = float(result[matched_key]["c"][0])
+        return prices
 
 
 async def get_cached_prices(context: ContextTypes.DEFAULT_TYPE) -> dict:
